@@ -96,6 +96,8 @@ Screenwalk is ready to test on Next.js App Router, plain HTML, client-routed SPA
 
 Deferred: arbitrary form submission, CAPTCHA/MFA/OAuth consent, native mobile capture, Figma export, hosted private-code ingestion, and autonomous fixes.
 
+Screenwalk maps what an app renders. For a map of what the code calls — symbols, call graphs, blast-radius analysis — pair it with a code-intelligence tool such as [GitNexus](https://github.com/abhigyanpatwari/GitNexus). The two graphs answer different questions for an agent: what a change touches in source, and what it changes on screen.
+
 ## Help test it
 
 Start with the [15-minute designer test](docs/testing/FIRST_TESTERS.md). Blunt feedback is more valuable than a polished demo. If a map is misleading, the install fails, or the copied brief does not help a real change, use the [public-beta feedback form](https://github.com/Chipagosfinest/screenwalk-public/issues/new?template=public-beta-feedback.yml).
