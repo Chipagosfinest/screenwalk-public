@@ -45,7 +45,7 @@ The compatibility version remains `screenbranch.recipe.v0`.
 }
 ```
 
-Run it from the private checkout:
+Run it from a Screenwalk repository checkout:
 
 ```bash
 pnpm --filter @screenbranch/capture record /absolute/path/to/graph.json \

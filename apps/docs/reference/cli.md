@@ -1,5 +1,7 @@
 # CLI reference
 
+Screenwalk is a local-first CLI and local Studio workspace. It does not expose a hosted HTTP API or MCP server.
+
 ## Commands
 
 ```text
