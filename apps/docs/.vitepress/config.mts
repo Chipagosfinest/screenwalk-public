@@ -2,6 +2,32 @@ import {defineConfig} from 'vitepress';
 
 const docsOrigin = normalizeOrigin(process.env.SCREENWALK_DOCS_ORIGIN);
 
+const softwareApplicationJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'Screenwalk',
+  applicationCategory: 'DeveloperApplication',
+  operatingSystem: 'macOS, Linux, Windows',
+  url: docsOrigin ?? 'https://screenwalk.dev',
+  downloadUrl: 'https://www.npmjs.com/package/screenwalk',
+  codeRepository: 'https://github.com/Chipagosfinest/screenwalk-public',
+  license: 'https://opensource.org/licenses/MIT',
+  description: 'Map the UI you actually built. Combine repository evidence with browser proof from a running web app into a local visual map and copyable agent change brief.',
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
+  },
+  publisher: {
+    '@type': 'Person',
+    name: 'Alec Gutman',
+    sameAs: [
+      'https://x.com/Chipagosfinest',
+      'https://twitter.com/Chipagosfinest',
+    ],
+  },
+};
+
 export default defineConfig({
   lang: 'en-US',
   title: 'Screenwalk',
@@ -23,6 +49,7 @@ export default defineConfig({
       ['meta', {property: 'og:image', content: `${docsOrigin}/social-card.jpg`}],
       ['meta', {name: 'twitter:image', content: `${docsOrigin}/social-card.jpg`}],
     ] as const : []),
+    ['script', {type: 'application/ld+json'}, JSON.stringify(softwareApplicationJsonLd)],
   ],
   transformPageData(pageData) {
     if (!docsOrigin) return;

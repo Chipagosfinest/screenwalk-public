@@ -78,14 +78,126 @@ test('public install docs use the published Screenwalk package', async () => {
 });
 
 test('agent documentation artifacts cover every page', async () => {
-  execFileSync('node', ['scripts/build-docs-artifacts.mjs'], {cwd: repositoryRoot, stdio: 'pipe'});
+  execFileSync('node', ['scripts/build-docs-artifacts.mjs'], {
+    cwd: repositoryRoot,
+    env: {...process.env, SCREENWALK_DOCS_ORIGIN: 'https://screenwalk.dev'},
+    stdio: 'pipe',
+  });
   const index = await readFile(resolve(docsRoot, 'public/llms.txt'), 'utf8');
   const full = await readFile(resolve(docsRoot, 'public/llms-full.txt'), 'utf8');
+  const robots = await readFile(resolve(docsRoot, 'public/robots.txt'), 'utf8');
+
+  assert.match(index, /^# Screenwalk\n/m, 'llms.txt must start with an H1');
+  assert.match(index, /^> .+/m, 'llms.txt must include a blockquote summary');
+  assert.match(index, /^## When to use$/m, 'llms.txt must include a When to use section');
+  assert.match(index, /Use Screenwalk when/i, 'llms.txt must explain when to use Screenwalk');
+  assert.match(index, /Do not use Screenwalk when/i, 'llms.txt must explain when not to use Screenwalk');
+
+  for (const agent of ['*', 'GPTBot', 'ClaudeBot', 'anthropic-ai', 'Google-Extended', 'PerplexityBot']) {
+    assert.match(
+      robots,
+      new RegExp(`User-agent: ${escapeRegex(agent)}\\nAllow: /`),
+      `robots.txt must allow ${agent}`,
+    );
+  }
+  assert.match(robots, /^Sitemap: https:\/\/screenwalk\.dev\/sitemap\.xml$/m);
+
   for (const page of pageFiles) {
     assert.match(index, new RegExp(escapeRegex(`/markdown/${page}`)), `llms.txt omits ${page}`);
     assert.match(full, new RegExp(escapeRegex(`Source: /markdown/${page}`)), `llms-full.txt omits ${page}`);
     await access(resolve(docsRoot, 'public/markdown', page));
   }
+});
+
+test('docs middleware negotiates text/markdown, preserves HTML, and returns 404 Markdown for unknown paths', async () => {
+  const {default: middleware, prefersMarkdown} = await import('../apps/docs/middleware.js');
+  const {MARKDOWN_ROUTES} = await import('../apps/docs/markdown-routes.mjs');
+
+  // Every page has a canonical route mapped in markdown-routes.mjs
+  for (const page of pageFiles) {
+    const route = page === 'index.md' ? '/' : `/${page.replace(/\.md$/, '')}`;
+    assert.equal(MARKDOWN_ROUTES[route], `/markdown/${page}`, `markdown-routes.mjs missing ${route}`);
+  }
+
+  // Accept header precedence
+  assert.equal(prefersMarkdown('text/markdown'), true);
+  assert.equal(prefersMarkdown('text/markdown, text/html;q=0.9'), true);
+  assert.equal(prefersMarkdown('text/markdown;q=0.9, */*;q=0.8'), true);
+  assert.equal(prefersMarkdown('text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'), false);
+  assert.equal(prefersMarkdown('text/html, text/markdown;q=0.5'), false);
+  assert.equal(prefersMarkdown('text/markdown;q=0, */*;q=0.8'), false);
+  assert.equal(prefersMarkdown('*/*'), false);
+  assert.equal(prefersMarkdown(null), false);
+
+  // Root / with Accept: text/markdown rewrites to /markdown/index.md with Vary: Accept
+  const rootMd = middleware(new Request('https://screenwalk.dev/', {headers: {Accept: 'text/markdown'}}));
+  assert.equal(rootMd.status, 200);
+  assert.equal(rootMd.headers.get('x-middleware-rewrite'), 'https://screenwalk.dev/markdown/index.md');
+  assert.equal(rootMd.headers.get('vary'), 'Accept');
+  const rootMdBody = await readFile(resolve(docsRoot, 'public/markdown/index.md'), 'utf8');
+  assert.ok(rootMdBody.trim().length > 0, 'rewritten root Markdown body must be non-empty');
+
+  // Guide route with trailing slash also rewrites
+  const guideMd = middleware(new Request('https://screenwalk.dev/guide/quickstart/', {headers: {Accept: 'text/markdown, text/html;q=0.8'}}));
+  assert.equal(guideMd.headers.get('x-middleware-rewrite'), 'https://screenwalk.dev/markdown/guide/quickstart.md');
+  assert.equal(guideMd.headers.get('vary'), 'Accept');
+
+  // Default browser HTML request passes through unchanged with Vary: Accept
+  const rootHtml = middleware(new Request('https://screenwalk.dev/', {headers: {Accept: 'text/html,application/xhtml+xml,*/*;q=0.8'}}));
+  assert.equal(rootHtml.headers.get('x-middleware-next'), '1');
+  assert.equal(rootHtml.headers.get('x-middleware-rewrite'), null);
+  assert.equal(rootHtml.headers.get('vary'), 'Accept');
+
+  // Unknown path with Accept: text/markdown returns real 404 Markdown
+  const missingMd = middleware(new Request('https://screenwalk.dev/does-not-exist-xyz', {headers: {Accept: 'text/markdown'}}));
+  assert.equal(missingMd.status, 404);
+  assert.match(missingMd.headers.get('content-type') ?? '', /^text\/markdown\b/i);
+  assert.equal(missingMd.headers.get('vary'), 'Accept');
+  const missingBody = await missingMd.text();
+  assert.match(missingBody, /# 404 Not Found/);
+  assert.match(missingBody, /\/does-not-exist-xyz/);
+
+  // HEAD on unknown path with Accept: text/markdown returns 404 with empty body
+  const missingHead = middleware(new Request('https://screenwalk.dev/does-not-exist-xyz', {method: 'HEAD', headers: {Accept: 'text/markdown'}}));
+  assert.equal(missingHead.status, 404);
+  assert.match(missingHead.headers.get('content-type') ?? '', /^text\/markdown\b/i);
+  assert.equal(missingHead.headers.get('vary'), 'Accept');
+  assert.equal(await missingHead.text(), '');
+
+  // Unknown path with browser HTML Accept passes through to VitePress 404.html
+  const missingHtml = middleware(new Request('https://screenwalk.dev/does-not-exist-xyz', {headers: {Accept: 'text/html'}}));
+  assert.equal(missingHtml.headers.get('x-middleware-next'), '1');
+  assert.equal(missingHtml.headers.get('vary'), 'Accept');
+});
+
+test('docs and studio embed SoftwareApplication JSON-LD with publisher Alec Gutman', async () => {
+  const docsConfig = await readFile(resolve(docsRoot, '.vitepress/config.mts'), 'utf8');
+  assert.match(docsConfig, /application\/ld\+json/);
+  assert.match(docsConfig, /SoftwareApplication/);
+  assert.match(docsConfig, /Alec Gutman/);
+  assert.match(docsConfig, /https:\/\/x\.com\/Chipagosfinest/);
+
+  const studioHtml = await readFile(resolve(repositoryRoot, 'apps/studio/index.html'), 'utf8');
+  const jsonLdMatch = studioHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(jsonLdMatch, 'apps/studio/index.html must include JSON-LD script');
+  const jsonLd = JSON.parse(jsonLdMatch[1]);
+  assert.equal(jsonLd['@type'], 'SoftwareApplication');
+  assert.equal(jsonLd.name, 'Screenwalk');
+  assert.equal(jsonLd.publisher?.['@type'], 'Person');
+  assert.equal(jsonLd.publisher?.name, 'Alec Gutman');
+  assert.ok(
+    Array.isArray(jsonLd.publisher?.sameAs)
+      ? jsonLd.publisher.sameAs.includes('https://x.com/Chipagosfinest')
+      : jsonLd.publisher?.sameAs === 'https://x.com/Chipagosfinest',
+    'JSON-LD publisher.sameAs must include https://x.com/Chipagosfinest',
+  );
+});
+
+test('studio raw HTML includes first-paint loading text inside #root', async () => {
+  const studioHtml = await readFile(resolve(repositoryRoot, 'apps/studio/index.html'), 'utf8');
+  const rootMatch = studioHtml.match(/<div id="root">([\s\S]*?)<\/div>/);
+  assert.ok(rootMatch, 'apps/studio/index.html must contain #root');
+  assert.match(rootMatch[1], /Loading Screenwalk Studio…/);
 });
 
 async function collectMarkdown(root) {
