@@ -42,7 +42,7 @@
     "docs:build": "pnpm --filter @screenwalk/docs build",
     "docs:preview": "pnpm --filter @screenwalk/docs preview",
     "scan:fixture": "pnpm --filter @screenbranch/scanner scan ../../fixtures/next-app --out ../../apps/studio/src/data/demo-graph.json",
-    "test": "pnpm --filter @screenbranch/schema test && pnpm --filter @screenbranch/scanner test && pnpm --filter @screenbranch/capture test && pnpm --filter @screenbranch/studio test && node --test scripts/screenbranch.test.mjs scripts/docs.test.mjs",
+    "test": "pnpm --filter @screenbranch/schema test && pnpm --filter @screenbranch/scanner test && pnpm --filter @screenbranch/capture test && pnpm --filter @screenbranch/studio test && node --test scripts/screenbranch.test.mjs scripts/docs.test.mjs scripts/studio-agent.test.mjs",
     "certify:beta": "node scripts/certify-beta.mjs",
     "verify:clean": "node scripts/verify-clean-checkout.mjs",
     "docs:check": "node --test scripts/docs.test.mjs && pnpm docs:build",

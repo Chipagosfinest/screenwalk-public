@@ -1,0 +1,22 @@
+# Screenwalk Studio
+
+> Map the UI you actually built. Screenwalk Studio shows every discovered screen and path of a web app, the real captured interface, and lets you copy precise changes to your coding agent.
+
+Screenwalk Studio at https://screenwalk.app is the interactive map produced by the Screenwalk CLI. Documentation lives at https://screenwalk.dev.
+
+## When to use
+
+Use Screenwalk when you need to see which screens of a running web app actually render, how they connect, and hand a bounded UI change to a coding agent.
+
+Do not use Screenwalk when you need a design tool, a production analytics product, or an end-to-end test runner.
+
+- [Screenwalk Studio](https://screenwalk.app/): Interactive demo map of screens and paths
+- [Studio overview (Markdown)](https://screenwalk.app/index.md): What the map shows and how to map your own app
+
+## Docs
+
+- [Screenwalk documentation](https://screenwalk.dev/): Product overview
+- [Quickstart](https://screenwalk.dev/guide/quickstart): Map your own app with `npx screenwalk`
+- [CLI reference](https://screenwalk.dev/reference/cli): Commands and flags
+- [Supported apps and limits](https://screenwalk.dev/reference/support): What Screenwalk can and cannot map
+- [Docs agent index](https://screenwalk.dev/llms.txt): Full documentation index for agents
